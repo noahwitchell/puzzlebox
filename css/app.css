@@ -1,0 +1,19 @@
+:root{color-scheme:dark;--bg:#14151d;--panel:#20222e;--line:#343748;--text:#f1efe9;--dim:#a3a5b5;--go:#ffc23d}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+html,body{height:100%;background:var(--bg);color:var(--text);font:500 16px/1.35 "Avenir Next",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;background:var(--panel);border:0;border-radius:12px;min-height:48px;cursor:pointer;touch-action:manipulation}
+button:active{background:var(--line)}button:disabled{opacity:.35;cursor:default}button:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;width:22px;height:22px;display:block;margin:auto}
+#home{max-width:760px;margin:auto;padding:max(36px,env(safe-area-inset-top)) 20px 32px}
+h1{font-size:34px;font-weight:700;letter-spacing:-.02em;margin-bottom:22px}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.card{display:grid;grid-template-columns:104px 1fr;gap:16px;align-items:center;text-align:left;padding:14px;border-radius:18px}
+.card canvas{width:104px;height:104px;border-radius:10px;display:block}
+.card b{font-size:20px;display:block}.card span{display:block;color:var(--dim);font-size:15px}.card i{font-style:normal;font-size:14px;display:block;margin-top:6px}
+#play{height:100dvh;display:grid;grid-template-rows:auto 26px 1fr auto;padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));max-width:1100px;margin:auto}
+header{display:grid;grid-template-columns:48px 1fr auto;align-items:center;gap:10px}
+h2{font-size:21px;font-weight:700}#lv{display:grid;grid-template-columns:48px 84px 48px;align-items:center;text-align:center;font-variant-numeric:tabular-nums}
+#msg{color:var(--dim);font-size:15px;text-align:center;line-height:26px;white-space:nowrap;overflow:hidden}#msg.won{color:var(--go);font-weight:700}
+#stage{position:relative;min-height:0;min-width:0}#c{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+footer{display:grid;grid-template-columns:1fr 1.25fr 1fr 1.4fr;gap:8px;max-width:560px;width:100%;margin:8px auto 0}
+footer button{font-size:15px;padding:0 4px}.main:not(:disabled){background:var(--go);color:#221a05;font-weight:700}
