@@ -26,8 +26,9 @@ run('stream',()=>{const G=new Stream(),W=10;G.pause(false);let pieces=0;
   return pieces<150?`bot died at ${pieces}`:''},10);
 // Stream left alone: gravity must stack pieces and end the game
 run('gravity',()=>{const G=new Stream();G.pause(false);let t=0;while(!G.over&&t<400){G.advance(.05);t+=.05}return G.over?'':'never ends'},5);
-// Fill: every deal must fit; the bot plays greedily and undo must restore exactly
-run('fill',()=>{const G=new Fill();for(let k=0;k<120&&!G.over;k++){const o=[];G.t.forEach((i,j)=>{if(i!=null)for(const[x,y]of Q.spots(G.b,Q.FILL[i])){const r=Q.stamp(G.b,Q.FILL[i],x,y,1);let e=0;r.board.forEach((v,p)=>{if(!v)for(const[d,z]of[[1,p%8<7],[8,p<56]])if(z&&r.board[p+d])e++});o.push([e-r.lines*20,j,x,y])}});o.sort((a,b)=>a[0]-b[0]);const was=JSON.stringify(G.run);G.place(...o[0].slice(1));if(k%7===0){G.act(0);if(JSON.stringify(G.run)!==was)return'undo is wrong';G.place(...o[0].slice(1))}}return G.score>100?'':'ended early'},20);
+// Fill: every deal must be placeable in some order (searched separately here), and undo must restore exactly. The bot may lose; that is allowed.
+const can=(b,l)=>{let n=2e5;const go=(b,l)=>!l.length||l.some((i,k)=>Q.spots(b,Q.FILL[i]).some(([x,y])=>--n>0&&go(Q.stamp(b,Q.FILL[i],x,y,1).board,l.filter((_,j)=>j!==k))));return go(b,l)};
+run('fill',()=>{const G=new Fill();for(let k=0;k<120&&!G.over;k++){if(!G.t.includes(null)&&!can(G.b,G.t))return'a deal cannot be placed';const o=[];G.t.forEach((i,j)=>{if(i!=null)for(const[x,y]of Q.spots(G.b,Q.FILL[i])){const r=Q.stamp(G.b,Q.FILL[i],x,y,1);let e=0;r.board.forEach((v,p)=>{if(!v)for(const[d,z]of[[1,p%8<7],[8,p<56]])if(z&&r.board[p+d])e++});o.push([e-r.lines*20,j,x,y])}});o.sort((a,b)=>a[0]-b[0]);const was=JSON.stringify(G.run);G.place(...o[0].slice(1));if(k%7===0){G.act(0);if(JSON.stringify(G.run)!==was)return'undo is wrong';G.place(...o[0].slice(1))}}return''},20);
 // Four quarter turns of every shape land back where they started
 for(const s in L.SHAPES)for(const z of[3,4,5]){const a=L.light([{shape:s,s:z,c:1,x:0,y:0,rot:0}]),b=L.light([{shape:s,s:z,c:1,x:0,y:0,rot:L.SHAPES[s].turns%4}]);if(L.diff(a,b)>=60){bad++;console.log(s,z,'turn count wrong')}}
 console.log(bad?bad+' FAILED':'all good');process.exit(bad?1:0);

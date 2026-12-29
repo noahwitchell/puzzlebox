@@ -33,7 +33,7 @@ export async function endless(){const bad=[],ok=(n,v)=>{if(!v)bad.push(n)},$=id=
   const b=String(G.b);$('back').click();ok('home shows it waiting',true);box.open('stream');G=box.game;ok('resumes',String(G.b)===b&&G.paused);
   $('reset').click();ok('new game asks first',String(box.game.b)===b);$('reset').click();G=box.game;ok('new game',!G.b.flat().some(Boolean)&&!G.paused);
   while(!G.over){G.slam();for(let i=0;i<9&&G.an;i++)G.advance(.05)}await sleep(900);ok('game over message',/play again/.test($('msg').textContent));await drag([m()]);ok('tap restarts',box.game!==G&&!box.game.over);box.game.pause();$('back').click();
-  box.open('fill');G=box.game;if(!G.fresh){$('reset').click();$('reset').click();G=box.game}await sleep(100);const{FILL,spots}=await import('/js/levels3.js');
+  box.open('fill');G=box.game;if(!G.fresh){$('reset').click();$('reset').click();G=box.game}await sleep(100);const{FILL,spots}=await import('../js/levels3.js');
   for(let k=0;k<12&&!G.over;k++){const j=G.t.findIndex(i=>i!=null&&spots(G.b,FILL[i]).length),c=FILL[G.t[j]],[a,d]=spots(G.b,c)[0],o=G.o,was=JSON.stringify(G.run),sc=G.score;await drag([o.at(j),[o.X+(a+wide(c)/2)*o.s,o.Y+(d+tall(c)/2)*o.s]]);ok('piece '+k+' lands',G.score>sc);if(k===3){$('undo').click();ok('undo',JSON.stringify(G.run)===was)}await sleep(30)}
   const w=JSON.stringify(G.run);$('back').click();box.open('fill');ok('fill resumes',JSON.stringify(box.game.run)===w);$('back').click();return bad.length?bad:'endless games all good'}
 export async function play(levels=[1,4,8,14,22],only){const out={};for(const k in how){if(only&&!only.includes(k))continue;out[k]=[];for(const n of levels){box.open(k);box.load(n);await wait(120);await how[k](box.game);await wait(150);out[k].push(n+(won()?' won':' FAILED'))}
