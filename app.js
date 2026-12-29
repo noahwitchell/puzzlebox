@@ -364,7 +364,7 @@ class Carve{
   up(){const b=this.box;this.d=this.box=null;if(!b)return;if(b.w*b.h===1){const o=this.b.filter(o=>!hit(o,b));if(o.length<this.b.length){this.hist.push(this.b);this.b=o}return}
     if(boxSum(this.L,b)===this.L.goal)this.put(b);else this.miss={b,t:0}}
   cancel(){this.d=this.box=null}
-  static icon(g,s){const k=s/3.2,o=(s-3*k)/2;for(const[x,y,w,h,c]of[[0,0,2,1,3],[2,0,1,2,1],[0,1,1,2,0],[1,1,1,1,-1],[1,2,2,1,2]]){rr(g,o+x*k+1,o+y*k+1,w*k-2,h*k-2,k*.18);g.fillStyle=c<0?PANEL:PAL[c];g.fill()}[7,3,4,8,2,6,2,1,9].forEach((n,i)=>text(g,n,o+(i%3+.5)*k,o+((i/3|0)+.5)*k,k*.45,i===4?INK:'#191a22',700))}
+  static icon(g,s){const k=s/3.2,o=(s-3*k)/2;for(const[x,y,w,h,c]of[[0,0,3,1,3],[0,1,2,2,1],[2,1,1,2,0]]){rr(g,o+x*k+1,o+y*k+1,w*k-2,h*k-2,k*.18);g.fillStyle=c<0?PANEL:PAL[c];g.fill()}[5,1,4,3,2,8,1,4,2].forEach((n,i)=>text(g,n,o+(i%3+.5)*k,o+((i/3|0)+.5)*k,k*.45,'#191a22',700))}
 }
 
 return{Carve}})();
@@ -449,7 +449,7 @@ class Pack{
   up(){const d=this.d;if(!d)return;const p=this.p[d.i],was=this.copy();if(!d.moved){if(d.tray)p.rot=(p.rot+1)%ROT[p.t].length;else p.x=p.y=null}else{const q=this.snap();p.x=q?q.x:null;p.y=q?q.y:null}
     this.d=null;if(JSON.stringify(was)!==JSON.stringify(this.p))this.hist.push(was)}
   cancel(){this.d=null}
-  static icon(g,s){const u=s/4.6,o=u*.3;piece(g,ROT.L[2],o,o,u,TET.L);piece(g,ROT.O[0],o+u,o+u,u,TET.O);piece(g,ROT.I[1],o+u*3,o,u,TET.I);piece(g,ROT.I[0].slice(0,3),o,o+u*3,u,TET.Z);}
+  static icon(g,s){const u=s/4.6,o=u*.3;piece(g,ROT.I[1],o,o,u,TET.I);piece(g,ROT.O[0],o+u,o,u,TET.O);piece(g,ROT.O[0],o+u,o+u*2,u,TET.T);piece(g,ROT.I[1],o+u*3,o,u,TET.Z)}
 }
 
 return{Pack}})();

@@ -34,5 +34,5 @@ export class Pack{
   up(){const d=this.d;if(!d)return;const p=this.p[d.i],was=this.copy();if(!d.moved){if(d.tray)p.rot=(p.rot+1)%ROT[p.t].length;else p.x=p.y=null}else{const q=this.snap();p.x=q?q.x:null;p.y=q?q.y:null}
     this.d=null;if(JSON.stringify(was)!==JSON.stringify(this.p))this.hist.push(was)}
   cancel(){this.d=null}
-  static icon(g,s){const u=s/4.6,o=u*.3;piece(g,ROT.L[2],o,o,u,TET.L);piece(g,ROT.O[0],o+u,o+u,u,TET.O);piece(g,ROT.I[1],o+u*3,o,u,TET.I);piece(g,ROT.I[0].slice(0,3),o,o+u*3,u,TET.Z);}
+  static icon(g,s){const u=s/4.6,o=u*.3;piece(g,ROT.I[1],o,o,u,TET.I);piece(g,ROT.O[0],o+u,o,u,TET.O);piece(g,ROT.O[0],o+u,o+u*2,u,TET.T);piece(g,ROT.I[1],o+u*3,o,u,TET.Z)}
 }

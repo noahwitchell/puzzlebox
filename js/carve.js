@@ -25,5 +25,5 @@ export class Carve{
   up(){const b=this.box;this.d=this.box=null;if(!b)return;if(b.w*b.h===1){const o=this.b.filter(o=>!hit(o,b));if(o.length<this.b.length){this.hist.push(this.b);this.b=o}return}
     if(boxSum(this.L,b)===this.L.goal)this.put(b);else this.miss={b,t:0}}
   cancel(){this.d=this.box=null}
-  static icon(g,s){const k=s/3.2,o=(s-3*k)/2;for(const[x,y,w,h,c]of[[0,0,2,1,3],[2,0,1,2,1],[0,1,1,2,0],[1,1,1,1,-1],[1,2,2,1,2]]){rr(g,o+x*k+1,o+y*k+1,w*k-2,h*k-2,k*.18);g.fillStyle=c<0?PANEL:PAL[c];g.fill()}[7,3,4,8,2,6,2,1,9].forEach((n,i)=>text(g,n,o+(i%3+.5)*k,o+((i/3|0)+.5)*k,k*.45,i===4?INK:'#191a22',700))}
+  static icon(g,s){const k=s/3.2,o=(s-3*k)/2;for(const[x,y,w,h,c]of[[0,0,3,1,3],[0,1,2,2,1],[2,1,1,2,0]]){rr(g,o+x*k+1,o+y*k+1,w*k-2,h*k-2,k*.18);g.fillStyle=c<0?PANEL:PAL[c];g.fill()}[5,1,4,3,2,8,1,4,2].forEach((n,i)=>text(g,n,o+(i%3+.5)*k,o+((i/3|0)+.5)*k,k*.45,'#191a22',700))}
 }
