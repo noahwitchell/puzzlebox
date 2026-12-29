@@ -47,26 +47,6 @@ function goboLevel(n){const r=rng('gobo'+n),t=tier(n,3,7,13,21),count=2+t,blocke
     if(goboSolved(start,target))continue;
     return{sol,start,target}}}
 
-/* ---------- FOLD: fold a numbered sheet, stacked numbers add ---------- */
-// axis 'v' = vertical crease, 'h' = horizontal. dir +1 folds the left/top flap over, -1 folds the right/bottom flap over.
-const flip=m=>m[0].map((_,c)=>m.map(r=>r[c]));
-function fold(m,{axis,at,dir}){if(axis==='h')return flip(fold(flip(m),{axis:'v',at,dir}));
-  const w=m[0].length,n=Math.max(at,w-at);
-  return m.map(row=>{const o=[];for(let d=0;d<n;d++)o.push((row[at-1-d]??0)+(row[at+d]??0));return dir>0?o:o.reverse()})}
-function folds(m){const o=[];for(const dir of[1,-1]){for(let a=1;a<m[0].length;a++)o.push({axis:'v',at:a,dir});for(let a=1;a<m.length;a++)o.push({axis:'h',at:a,dir})}return o}
-const same=(a,b)=>a.length===b.length&&a[0].length===b[0].length&&a.every((r,i)=>r.every((v,j)=>v===b[i][j]));
-function solveFold(m,target,max){let layer=[[m,[]]];const seen=new Set([JSON.stringify(m)]);if(same(m,target))return[];
-  for(let d=0;d<max;d++){const next=[];for(const[s,p]of layer)for(const f of folds(s)){const q=fold(s,f);
-      if(same(q,target))return[...p,f];if(q.length<target.length||q[0].length<target[0].length)continue;
-      const k=JSON.stringify(q);if(!seen.has(k)){seen.add(k);next.push([q,[...p,f]])}}layer=next}
-  return null}
-function foldLevel(n){const r=rng('fold'+n),t=tier(n,3,7,13,21),[w,h,k]=[[3,3,2],[4,3,2],[4,4,3],[5,4,3],[5,5,4]][t];
-  for(;;){const sheet=Array.from({length:h},()=>Array.from({length:w},()=>1+r.i(n<7?4:6)));let m=sheet;const sol=[];
-    for(let i=0;i<k&&folds(m).length;i++){const f=r.pick(folds(m));sol.push(f);m=fold(m,f)}
-    if(sol.length<k||m.length*m[0].length<3)continue;
-    if(solveFold(sheet,m,k-1))continue;
-    return{sheet,target:m,k}}}
-
 /* ---------- THREAD: one line through every tile, each step shares shape or colour ---------- */
 const linked=(a,b)=>a.s===b.s||a.c===b.c;
 function threadLevel(n){const r=rng('thread'+n),t=tier(n,3,8,14,22),[w,h,k]=[[3,3,3],[4,4,3],[5,5,4],[5,6,4],[6,6,5]][t];
@@ -97,7 +77,7 @@ function cells(b,w){const o=[];for(let y=0;y<b.h;y++)for(let x=0;x<b.w;x++)o.pus
 const boxSum=(L,b)=>cells(b,L.w).reduce((s,c)=>s+L.num[c],0);
 const carveOk=(L,bs)=>{const s=new Set(bs.flatMap(b=>cells(b,L.w)));return s.size===L.w*L.h&&bs.every(b=>boxSum(L,b)===L.goal)&&bs.reduce((a,b)=>a+b.w*b.h,0)===s.size};
 
-return{rng,WALL,SHAPES,hitLamp,light,diff,goboSolved,goboLevel,fold,folds,same,solveFold,foldLevel,linked,threadLevel,threadOk,adj,carveLevel,cells,boxSum,carveOk}})();
+return{rng,WALL,SHAPES,hitLamp,light,diff,goboSolved,goboLevel,linked,threadLevel,threadOk,adj,carveLevel,cells,boxSum,carveOk}})();
 $mods.levels2=(()=>{
 // Pure logic for Drop, Pack, Dials and Overprint. No DOM.
 const{rng}=$mods.levels;
@@ -162,6 +142,85 @@ function printLevel(n){const r=rng('print'+n),k=[3,4,5,6][tier(n,3,8,15)],P=perm
     return{st,sol,target}}}
 
 return{TYPES,ROT,wide,tall,landing,drop,empty,dropLevel,packLevel,packCells,packOk,ring,twist,dialsLevel,G,MASK,print,printLevel}})();
+$mods.levels3=(()=>{
+// Pure logic for Strike, Worth and Quilt (number puzzles), plus Fill's shapes. No DOM.
+// Every level here is kept only if plain step-by-step deduction finishes it, so nobody ever has to guess.
+const{rng}=$mods.levels;
+const tier=(n,...cuts)=>cuts.filter(c=>n>=c).length,range=n=>Array.from({length:n},(_,i)=>i);
+
+/* ---------- STRIKE: cross out numbers so every line adds up ---------- */
+const lines=(w,h)=>[...range(h).map(y=>range(w).map(x=>y*w+x)),...range(w).map(x=>range(h).map(y=>y*w+x))];
+// mark: 0 unknown, 1 struck, 2 kept. Returns the cells one line alone can settle.
+function strikeStep(L,mark){for(const[k,l]of lines(L.w,L.h).entries()){let can1=0,can2=0;
+    for(let m=0;m<1<<l.length;m++){let s=0,ok=true;l.forEach((c,i)=>{const keep=m>>i&1;if(keep)s+=L.num[c];if(mark[c]&&mark[c]!==(keep?2:1))ok=false});if(ok&&s===L.goal[k]){can2|=m;can1|=~m}}
+    const o=[];l.forEach((c,i)=>{const a=can1>>i&1,b=can2>>i&1;if(!mark[c]&&a!==b)o.push([c,b?2:1])});if(o.length)return o}
+  return null}
+function strikeLevel(n){const r=rng('strike'+n),[w,h]=[[3,3],[4,4],[5,4],[5,5],[5,6],[6,6]][tier(n,3,6,10,15,21)];
+  for(;;){const num=range(w*h).map(()=>1+r.i(9)),sol=num.map(()=>r.f()<.42?1:2),goal=lines(w,h).map(l=>l.reduce((s,c)=>s+(sol[c]===2?num[c]:0),0));
+    if(goal.some(g=>!g)||lines(w,h).filter(l=>l.every(c=>sol[c]===2)).length>1)continue;
+    const L={w,h,num,goal,sol},m=num.map(()=>0);let s;while(s=strikeStep(L,m))for(const[c,v]of s)m[c]=v;
+    if(m.every(Boolean))return L}}
+
+/* ---------- WORTH: each shape hides a number, totals are the clues ---------- */
+const worthLines=L=>lines(L.w,L.h).map((l,k)=>({cells:l,sum:L.sum[k]}));
+// next shape that can be worked out: from one line, or from two lines about the same two shapes
+function worthStep(L,val){const E=worthLines(L).map(l=>{const c=Array(L.k).fill(0);let s=l.sum;for(const i of l.cells){const t=L.cell[i];if(t<0)continue;if(val[t])s-=val[t];else c[t]++}return{c,s,u:c.flatMap((v,t)=>v?[t]:[])}});
+  for(const e of E)if(e.u.length===1)return{t:e.u[0],v:e.s/e.c[e.u[0]],pair:false};
+  for(const a of E)for(const b of E){if(a===b)continue;const u=[...new Set([...a.u,...b.u])];
+    if(u.length===2){const[p,q]=u,d=a.c[p]*b.c[q]-a.c[q]*b.c[p];if(d)return{t:p,v:(a.s*b.c[q]-a.c[q]*b.s)/d,pair:true}}
+    const dif=a.c.map((v,t)=>v-b.c[t]),z=dif.flatMap((v,t)=>v?[t]:[]);if(z.length===1)return{t:z[0],v:(a.s-b.s)/dif[z[0]],pair:true}}
+  return null}
+function worthLevel(n){const r=rng('worth'+n),t=tier(n,3,6,11,17),[w,h,k,pairs,gaps]=[[3,3,3,0,0],[3,3,3,1,0],[4,3,4,1,1],[4,4,5,1,2],[4,4,5,2,2]][t];
+  for(;;){const sol=r.shuffle(range(9)).slice(0,k).map(v=>v+1),cell=range(w*h).map(()=>r.i(k));for(const i of r.shuffle(range(w*h)).slice(0,gaps))cell[i]=-1;
+    if(new Set(cell.filter(v=>v>=0)).size<k)continue;
+    const L={w,h,k,cell,sol,sum:lines(w,h).map(l=>l.reduce((s,i)=>s+(cell[i]<0?0:sol[cell[i]]),0))},kinds=lines(w,h).map(l=>new Set(l.map(i=>cell[i]).filter(v=>v>=0)).size);
+    if(kinds.includes(0)||kinds.filter(v=>v===1).length>(t?0:1))continue;
+    const val=Array(k).fill(0);let s,p=0;while(s=worthStep(L,val)){val[s.t]=s.v;if(s.pair)p++}
+    if(val.every(Boolean)&&p>=pairs)return L}}
+const worthOk=(L,v)=>worthLines(L).every(l=>l.cells.reduce((s,i)=>s+(L.cell[i]<0?0:v[L.cell[i]]||99),0)===l.sum);
+
+/* ---------- QUILT: 1 to n once per row and column, every patch adds up ---------- */
+const bits=m=>{const o=[];for(let v=1;m>>v;v++)if(m>>v&1)o.push(v);return o};
+const clash=(a,b,n)=>a%n===b%n||(a/n|0)===(b/n|0);
+// narrow the candidates of one group (a line or a patch) to values that some full filling uses
+function narrow(L,cand,g,sum){const n=L.n,sup=g.map(()=>0),pick=[];
+  const go=(i,s)=>{if(i===g.length){if(sum==null||s===sum)pick.forEach((v,j)=>sup[j]|=1<<v);return}
+    for(const v of bits(cand[g[i]])){if(sum!=null&&s+v>sum)break;let ok=true;for(let j=0;j<i;j++)if(pick[j]===v&&clash(g[i],g[j],n)){ok=false;break}if(ok){pick[i]=v;go(i+1,s+v)}}pick.length=i};
+  go(0,0);let ch=false;g.forEach((c,j)=>{if(cand[c]!==sup[j]){cand[c]=sup[j];ch=true}});return ch}
+// values: 0 = empty. Returns [cell,value] of the next empty cell that can be settled, or null.
+function quiltStep(L,val){const all=(1<<L.n+1)-2,cand=val.map(v=>v?1<<v:all),G=[...L.patch.map((p,i)=>[p,L.sum[i]]),...lines(L.n,L.n).map(l=>[l,null])];
+  const found=()=>{const i=cand.findIndex((c,j)=>!val[j]&&c&&!(c&c-1));return i<0?null:[i,Math.log2(cand[i])]};
+  for(let ch=true;ch;){ch=false;for(const[g,s]of G)if(narrow(L,cand,g,s)){ch=true;const f=found();if(f)return f}}return found()}
+function quiltLevel(n){const r=rng('quilt'+n),t=tier(n,4,8,13,20),[z,single]=[[4,3],[4,1],[5,2],[5,0],[6,1]][t];
+  for(;;){const a=r.shuffle(range(z)),b=r.shuffle(range(z)),c=r.shuffle(range(z)),sol=range(z*z).map(i=>c[(a[i/z|0]+b[i%z])%z]+1),of=Array(z*z).fill(-1),patch=[];
+    const nb=i=>[i%z?i-1:-1,i%z<z-1?i+1:-1,i-z,i+z].filter(j=>j>=0&&j<z*z);
+    for(const i of r.shuffle(range(z*z))){if(of[i]>=0)continue;const p=[i],size=2+r.i(z>4?3:2);of[i]=patch.length;while(p.length<size){const o=p.flatMap(nb).filter(j=>of[j]<0);if(!o.length)break;const j=r.pick(o);of[j]=patch.length;p.push(j)}patch.push(p.sort((x,y)=>x-y))}
+    if(patch.filter(p=>p.length===1).length!==single)continue;
+    const L={n:z,sol,of,patch,sum:patch.map(p=>p.reduce((s,i)=>s+sol[i],0))},v=sol.map(()=>0);
+    // solve once, keeping candidates between steps, to see whether deduction alone finishes
+    const cand=v.map(()=>(1<<z+1)-2),G=[...patch.map((p,i)=>[p,L.sum[i]]),...lines(z,z).map(l=>[l,null])];for(let ch=true;ch;){ch=false;for(const[g,s]of G)if(narrow(L,cand,g,s))ch=true}
+    if(cand.some(m=>m&m-1))continue;
+    // patch colors: neighbors differ wherever five colors allow it
+    L.col=[];patch.forEach((p,i)=>{const near=new Set(p.flatMap(nb).map(j=>L.col[of[j]]));L.col[i]=r.shuffle(range(5)).find(k=>!near.has(k))??i%5});
+    return L}}
+function quiltBad(L,val){const bad=new Set(),n=L.n;val.forEach((v,i)=>{if(v)val.forEach((u,j)=>{if(j>i&&u===v&&clash(i,j,n)){bad.add(i);bad.add(j)}})});
+  const sums=L.patch.map((p,i)=>{const s=p.reduce((a,c)=>a+val[c],0),full=p.every(c=>val[c]);return s>L.sum[i]||full&&s!==L.sum[i]});return{cells:bad,sums}}
+const quiltOk=(L,val)=>{const b=quiltBad(L,val);return val.every(Boolean)&&!b.cells.size&&!b.sums.includes(true)};
+
+/* ---------- FILL: shapes for the 8 by 8 board ---------- */
+const grid=s=>s.split('/').flatMap((row,y)=>[...row].flatMap((c,x)=>c==='#'?[[x,y]]:[]));
+const FILL=['#','##','#/#','###','#/#/#','####','#/#/#/#','#####','#/#/#/#/#','##/##','##/##','###/###','##/##/##','###/###/###','##/#','##/.#','#/##','.#/##','###/#','###/..#','#../###','..#/###','##/#/#','##/.#/.#','#/#/##','.#/.#/##','###/.#','.#/###','#/##/#','.#/##/.#','.##/##','##/.##','#/##/.#','.#/##/#','###/#/#','###/..#/..#','#/#/###','..#/..#/###'].map(grid);
+const fits=(b,c,x,y)=>c.every(([i,j])=>x+i>=0&&x+i<8&&y+j>=0&&y+j<8&&!b[(y+j)*8+x+i]);
+const spots=(b,c)=>{const o=[];for(let y=0;y<8;y++)for(let x=0;x<8;x++)if(fits(b,c,x,y))o.push([x,y]);return o};
+const LN=lines(8,8);
+function stamp(b,c,x,y,v){const full=[...b];for(const[i,j]of c)full[(y+j)*8+x+i]=v;const done=LN.filter(l=>l.every(i=>full[i])),gone=new Set(done.flat());return{full,gone,lines:done.length,board:full.map((v,i)=>gone.has(i)?0:v)}}
+// three shapes that can all be placed one after another in some order (so a dead end is never just bad luck)
+function deal(b,rand=Math.random){let last;for(let k=0;k<60;k++){const t=range(3).map(()=>Math.floor(rand()*FILL.length));last=t;let budget=400;
+    const go=(b,left)=>{if(!left.length)return true;for(let i=0;i<left.length;i++){const c=FILL[left[i]];for(const[x,y]of spots(b,c)){if(--budget<0)return false;if(go(stamp(b,c,x,y,1).board,left.filter((_,j)=>j!==i)))return true}}return false};
+    if(go(b,t))return t}
+  return b.every(Boolean)?last:[0,0,0]}
+
+return{lines,strikeStep,strikeLevel,worthLines,worthStep,worthLevel,worthOk,quiltStep,quiltLevel,quiltBad,quiltOk,FILL,fits,spots,stamp,deal}})();
 $mods.draw=(()=>{
 const INK='#f1efe9',DIM='#a3a5b5',PANEL='#20222e',LINE='#343748',GOLD='#ffc23d';
 const PAL=['#ff6a55','#ffc23d','#41cf90','#55a8ff','#cf86ff'];
@@ -190,8 +249,14 @@ function piece(g,cells,x,y,s,col){g.fillStyle=col;const has=(a,b)=>cells.some(c=
     if(has(a+1,b)&&has(a,b+1)&&has(a+1,b+1))g.fillRect(x+a*s+s/2,y+b*s+s/2,s,s)}}
 // solid color partway to the dark background: no seams where shapes overlap, unlike transparency
 const fade=(col,k,bg='#1a1c26')=>'#'+[1,3,5].map(i=>Math.round(parseInt(bg.slice(i,i+2),16)*(1-k)+parseInt(col.slice(i,i+2),16)*k).toString(16).padStart(2,'0')).join('');
+// Board plus a number pad: stacked when tall, side by side when wide.
+function desk(W,H,w,h,ph){if(W>H*1.05){const pw=Math.min(290,W*.32),s=Math.min((W-pw-56)/w,(H-16)/h,92),X=(W-w*s-pw-44)/2;return{s,X,Y:(H-h*s)/2,pad:{x:X+w*s+44,y:(H-ph)/2,w:pw,h:ph}}}
+  const s=Math.min((W-12)/w,(H-ph-32)/h,92),Y=(H-h*s-ph-24)/2,pw=Math.min(W-8,420);return{s,X:(W-w*s)/2,Y,pad:{x:(W-pw)/2,y:Y+h*s+24,w:pw,h:ph}}}
+function keys(names,b,cols){const rows=Math.ceil(names.length/cols),w=b.w/cols,h=b.h/rows;return names.map((k,i)=>({k,x:b.x+(i%cols)*w+3,y:b.y+(i/cols|0)*h+3,w:w-6,h:h-6}))}
+function drawKeys(g,ks,on,off){for(const q of ks){rr(g,q.x,q.y,q.w,q.h,11);g.fillStyle=on(q.k)?GOLD:PANEL;g.fill();g.globalAlpha=off&&off(q.k)?.3:1;text(g,q.k,q.x+q.w/2,q.y+q.h/2,String(q.k).length>1?15:21,on(q.k)?'#221a05':INK,600);g.globalAlpha=1}}
+const hitKey=(ks,x,y)=>ks?.find(q=>x>=q.x-3&&x<q.x+q.w+3&&y>=q.y-3&&y<q.y+q.h+3)?.k;
 
-return{INK,PAL,ease,font,rr,text,split,token,TET,INKS,piece,fade,DIM,PANEL,LINE,GOLD}})();
+return{INK,PAL,ease,font,rr,text,split,token,TET,INKS,piece,fade,desk,keys,drawKeys,hitKey,DIM,PANEL,LINE,GOLD}})();
 $mods.gobo=(()=>{
 const{WALL,SHAPES,goboLevel,goboSolved,hitLamp}=$mods.levels;
 const{split,text,rr,ease,DIM,GOLD,PANEL}=$mods.draw;
@@ -256,53 +321,6 @@ class Gobo{
 }
 
 return{wall,Gobo}})();
-$mods.fold=(()=>{
-const{foldLevel,fold,folds,same,solveFold}=$mods.levels;
-const{split,text,rr,ease,INK,DIM,GOLD}=$mods.draw;
-const heat=v=>{const t=Math.min(1,((v-1)/34)**.6);return`hsl(${205-t*195} ${56+t*30}% ${62+t*2}%)`};
-function cell(g,v,x,y,s,alpha=1){g.globalAlpha=alpha;rr(g,x+1.5,y+1.5,s-3,s-3,s*.12);g.fillStyle=heat(v);g.fill();text(g,v,x+s/2,y+s/2,s*.44,'#14151d',700);g.globalAlpha=1}
-function sheet(g,m,cx,cy,s,skip){const w=m[0].length,h=m.length,x=cx-w*s/2,y=cy-h*s/2;m.forEach((r,j)=>r.forEach((v,i)=>{if(!skip||!skip(i,j))cell(g,v,x+i*s,y+j*s,s)}))}
-class Fold{
-  static title='Fold';static about='Fold the sheet so stacked numbers add up to the target.';
-  constructor(n){this.L=foldLevel(n);this.reset()}
-  reset(){this.m=this.L.sheet;this.hist=[];this.an=null;this.live=null}
-  get message(){const k=this.L.k,n=this.hist.length;return n>=k?this.an?'Last fold':'No folds left. Undo and try another way':n?`${k-n} fold${k-n===1?'':'s'} left`:`Swipe across a line to fold. You have ${k} folds`}
-  get canUndo(){return this.hist.length>0}
-  get solved(){return!this.an&&same(this.m,this.L.target)}
-  undo(){this.an=null;this.m=this.hist.pop()}
-  hint(){for(;;){const s=solveFold(this.m,this.L.target,this.L.k-this.hist.length);if(s){if(s.length)this.apply(s[0]);return}if(!this.hist.length)return;this.undo()}}
-  apply(f,from=0){this.an={f,t:from,m:this.m};this.hist.push(this.m);this.m=fold(this.m,f)}
-  draw(g,W,H,dt,dpr,won){const p=this.p=split(W,H,0),L=this.L,big=Math.max(L.sheet.length,L.sheet[0].length),s=this.s=p.main.s/big,cx=p.main.x+p.main.s/2,cy=p.main.y+p.main.s/2;
-    const ts=Math.min(p.ref.s/big*1.25,p.ref.s/Math.max(L.target.length,L.target[0].length));
-    text(g,'Make this',p.ref.x+p.ref.s/2,p.ref.y+p.ref.s/2-L.target.length*ts/2-14,14,DIM);sheet(g,L.target,p.ref.x+p.ref.s/2,p.ref.y+p.ref.s/2,ts);
-    let busy=false,a=this.an;
-    if(a){a.t+=dt*3.4;busy=true;if(a.t>=1){this.an=a=null}}
-    if(a)this.flap(g,a.m,a.f,a.t,cx,cy,s);
-    else if(this.live)this.flap(g,this.m,this.live.f,this.live.t,cx,cy,s);
-    else{sheet(g,this.m,cx,cy,s);if(won){const w=this.m[0].length*s,h=this.m.length*s;rr(g,cx-w/2-4,cy-h/2-4,w+8,h+8,s*.14);g.lineWidth=3;g.strokeStyle=GOLD;g.stroke()}}
-    return busy}
-  flap(g,m,f,t,cx,cy,s){const v=f.axis==='v',w=m[0].length,h=m.length,q=fold(m,f),x=cx-w*s/2,y=cy-h*s/2,e=t<0?0:t;
-    const moving=(i,j)=>{const k=v?i:j;return f.dir>0?k<f.at:k>=f.at};
-    // after the fold the result recentres, so slide the whole sheet as it closes
-    const len=(v?w:h),fin=(v?q[0].length:q.length),lo=f.dir>0?f.at:f.at-fin,slide=((len-fin)/2-lo)*s*ease(e);
-    g.save();v?g.translate(slide,0):g.translate(0,slide);sheet(g,m,cx,cy,s,moving);
-    const k=Math.cos(e*Math.PI),c=v?x+f.at*s:y+f.at*s;g.save();
-    if(v){g.translate(c,0);g.scale(k||.001,1);g.translate(-c,0)}else{g.translate(0,c);g.scale(1,k||.001);g.translate(0,-c)}
-    m.forEach((r,j)=>r.forEach((n,i)=>{if(!moving(i,j))return;const X=x+i*s,Y=y+j*s;if(k>=0)cell(g,n,X,Y,s);else{rr(g,X+1.5,Y+1.5,s-3,s-3,s*.12);g.fillStyle='#e9e4d6';g.fill()}
-      if(k>0&&k<1){rr(g,X+1.5,Y+1.5,s-3,s-3,s*.12);g.fillStyle=`rgba(0,0,0,${(1-k)*.45})`;g.fill()}}));g.restore();
-    g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();if(v){g.moveTo(c,y-6);g.lineTo(c,y+h*s+6)}else{g.moveTo(x-6,c);g.lineTo(x+w*s+6,c)}g.stroke();g.restore()}
-  down(x,y){if(this.an||this.hist.length>=this.L.k)return;this.drag={x,y}}
-  move(x,y){const d=this.drag;if(!d)return;const dx=x-d.x,dy=y-d.y,far=Math.max(Math.abs(dx),Math.abs(dy));if(far<8){this.live=null;return}
-    const v=Math.abs(dx)>Math.abs(dy),m=this.m,n=v?m[0].length:m.length;if(n<2){this.live=null;return}
-    const c=v?this.p.main.x+this.p.main.s/2:this.p.main.y+this.p.main.s/2,pos=((v?d.x:d.y)-c)/this.s+n/2,dir=(v?dx:dy)>0?1:-1;
-    const at=Math.max(1,Math.min(n-1,dir>0?Math.floor(pos)+1:Math.ceil(pos)-1));
-    this.live={f:{axis:v?'v':'h',at,dir},t:Math.min(.92,(far-8)/(this.s*1.9))}}
-  up(){const l=this.live;this.drag=this.live=null;if(l&&l.t>.22)this.apply(l.f,l.t)}
-  cancel(){this.drag=this.live=null}
-  static icon(g,s){const k=s/2.3;sheet(g,[[2,5],[9,14]],s/2,s/2,k)}
-}
-
-return{Fold}})();
 $mods.thread=(()=>{
 const{threadLevel,threadOk,linked,adj}=$mods.levels;
 const{token,rr,PAL,GOLD,PANEL}=$mods.draw;
@@ -520,34 +538,237 @@ class Overprint{
 }
 
 return{Overprint}})();
+$mods.stream=(()=>{
+const{TYPES,ROT,wide,tall}=$mods.levels2;
+const{rr,text,piece,fade,TET,PANEL,INK,DIM,GOLD}=$mods.draw;
+const W0=10,H0=20,COL=[0,...TYPES.map(t=>TET[t])],MAX=15;
+// each type turns inside its own square box, so it spins in place
+const BOX={I:[4,[[0,1],[1,1],[2,1],[3,1]]],O:[2,[[0,0],[1,0],[0,1],[1,1]]],T:[3,[[1,0],[0,1],[1,1],[2,1]]],S:[3,[[1,0],[2,0],[0,1],[1,1]]],Z:[3,[[0,0],[1,0],[1,1],[2,1]]],J:[3,[[0,0],[0,1],[1,1],[2,1]]],L:[3,[[2,0],[0,1],[1,1],[2,1]]]};
+const SPIN=Object.fromEntries(TYPES.map(t=>{let[n,c]=BOX[t];const o=[];for(let i=0;i<4;i++){o.push(c);c=c.map(([x,y])=>[n-1-y,x])}return[t,o]}));
+const KICK=[[0,0],[-1,0],[1,0],[0,1],[-1,1],[1,1],[0,-1],[-1,-1],[1,-1],[-2,0],[2,0],[0,-2]];
+class Stream{
+  static endless=true;static speeds=MAX;static foot=['Pause','New game','Hold','Drop'];
+  static title='Stream';static about='Endless falling shapes. Fill rows to clear them and keep the stack down.';
+  constructor(run){this.b=Array.from({length:H0},()=>Array(W0).fill(0));this.q=[];this.hold=null;this.score=0;this.rows=0;this.speed=1;this.step=0;this.t=null;if(run)Object.assign(this,run);this.paused=true;this.over=false;this.an=null;this.spawn(this.t)}
+  get run(){return this.over?null:{b:this.b,q:this.q,hold:this.hold,score:this.score,rows:this.rows,speed:this.speed,step:this.step,t:this.t}}
+  get fresh(){return!this.score&&this.b.every(r=>r.every(v=>!v))}
+  get message(){return this.over?`${this.score} points, ${this.rows} rows. Tap to play again`:this.paused?this.fresh?'Drag to move, tap to turn, flick down to drop':'Paused':`${this.score} points, ${this.rows} rows`}
+  get can(){const on=!this.paused&&!this.over;return[!this.over,this.over||this.paused&&!this.fresh,on&&!this.held&&!this.an,on&&!this.an]}
+  get foot(){return[this.paused&&!this.over?'Play':'Pause',...Stream.foot.slice(1)]}
+  act(i){if(i===0)this.pause(!this.paused);else if(i===2)this.swap();else if(i===3)this.slam()}
+  pause(v=true){if(this.over)return;this.paused=v;this.d=null;this.dirty=true}
+  setSpeed(n){this.speed=Math.max(1,Math.min(MAX,n));this.step=0;this.dirty=true}
+  get cells(){return SPIN[this.t][this.r]}
+  ok(x,y,r=this.r){return SPIN[this.t][r].every(([a,b])=>x+a>=0&&x+a<W0&&y+b<H0&&(y+b<0||!this.b[y+b][x+a]))}
+  fillQueue(){while(this.q.length<8){const a=[...TYPES];for(let i=6;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}this.q.push(...a)}}
+  spawn(t){this.fillQueue();this.t=t||this.q.shift();this.r=0;this.x=this.t==='O'?4:3;this.y=this.t==='I'?-1:0;this.fall=0;this.rest=0;this.slack=15;if(!this.ok(this.x,this.y)){this.y--;if(!this.ok(this.x,this.y)){this.over=true;this.overAt=0}}
+    if(this.d)Object.assign(this.d,{x:this.d.lx,y:this.d.ly,ox:this.x,done:true});this.dirty=true}
+  shift(dx){if(this.live&&this.ok(this.x+dx,this.y)){this.x+=dx;this.touchRest();return true}return false}
+  get live(){return!this.paused&&!this.over&&!this.an}
+  touchRest(){if(this.rest>0&&this.slack-->0)this.rest=0}
+  turn(k=1){if(!this.live)return;const r=(this.r+k+4)%4;for(const[a,b]of KICK)if(this.ok(this.x+a,this.y+b,r)){this.x+=a;this.y+=b;this.r=r;this.touchRest();if(this.d)this.d.ox+=a;return}}
+  down1(){if(!this.live)return false;if(this.ok(this.x,this.y+1)){this.y++;this.fall=0;this.rest=0;return true}return false}
+  slam(){if(!this.live)return;while(this.ok(this.x,this.y+1))this.y++;this.lock()}
+  swap(){if(!this.live||this.held)return;const h=this.hold;this.hold=this.t;this.spawn(h);this.held=true}
+  lock(){const v=TYPES.indexOf(this.t)+1,b=this.b.map(r=>[...r]);let out=false;for(const[a,c]of this.cells){if(this.y+c<0)out=true;else b[this.y+c][this.x+a]=v}this.b=b;this.held=false;this.dirty=true;if(out){this.over=true;this.overAt=0;return}
+    const full=b.flatMap((r,i)=>r.every(Boolean)?[i]:[]),n=full.length;if(!n)return this.spawn();
+    this.score+=[0,100,300,500,800][n]*this.speed;this.rows+=n;this.step+=n;if(this.step>=10){this.step-=10;this.speed=Math.min(MAX,this.speed+1)}
+    this.an={t:0,from:b,rows:full};this.b=b.filter((_,i)=>!full.includes(i));while(this.b.length<H0)this.b.unshift(Array(W0).fill(0));this.t=null}
+  advance(dt){if(this.over){this.overAt+=dt;return}if(this.paused)return;if(this.an){this.an.t+=dt/.24;if(this.an.t>=1){this.an=null;this.spawn()}return}
+    if(this.ok(this.x,this.y+1)){this.rest=0;this.fall+=dt;const step=.9*.8**(this.speed-1);while(this.fall>=step&&this.ok(this.x,this.y+1)){this.fall-=step;this.y++}}else{this.fall=0;this.rest+=dt;if(this.rest>.5)this.lock()}}
+  key(k){if(k==='p'||k==='Escape')this.pause(!this.paused);else if(k==='Enter'||k===' '&&this.paused){if(this.over)this.again=this.overAt>.6;else if(this.paused)this.pause(false)}else if(k==='ArrowLeft')this.shift(-1);else if(k==='ArrowRight')this.shift(1);else if(k==='ArrowDown')this.down1();else if(k==='ArrowUp'||k==='x')this.turn();else if(k==='z')this.turn(-1);else if(k===' ')this.slam();else if(k==='c'||k==='Shift')this.swap();else return false;return true}
+  draw(g,W,H,dt){this.advance(dt);const top=66,s=this.s=Math.min((W-8)/W0,(H-top-6)/H0,44),X=this.X=(W-W0*s)/2,Y=this.Y=top+(H-top-6-H0*s)/2,q=Math.min(13,s*.55),a=this.an;
+    // strip above the board: held piece on the left, next three on the right
+    const pw=Math.max(W0*s,Math.min(W-8,300)),px=(W-pw)/2,sy=Y-top+4,cw=pw*.19,mini=(t,cx,dim)=>{if(!t)return;const c=ROT[t][0];piece(g,c,cx-wide(c)*q/2,sy+36-tall(c)*q/2,q,dim?fade(TET[t],.35,PANEL):TET[t])};
+    rr(g,px,sy,cw+4,54,11);g.fillStyle=PANEL;g.fill();text(g,'Hold',px+cw/2+2,sy+11,12,DIM);mini(this.hold,px+cw/2+2,this.held);
+    rr(g,px+pw-cw*3-4,sy,cw*3+4,54,11);g.fillStyle=PANEL;g.fill();text(g,'Next',px+pw-cw*1.5-2,sy+11,12,DIM);this.q.slice(0,3).forEach((t,i)=>mini(t,px+pw-cw*(2.5-i)-2));
+    rr(g,X-3,Y-3,W0*s+6,H0*s+6,8);g.fillStyle='#0d0e14';g.fill();g.fillStyle='#171923';for(let x=0;x<W0;x+=2)g.fillRect(X+x*s,Y,s,H0*s);
+    const dim=this.paused||this.over;(a?a.from:this.b).forEach((r,y)=>r.forEach((v,x)=>{if(!v)return;if(a&&a.rows.includes(y)){const k=s*(1-a.t);if(k>1)piece(g,[[0,0]],X+x*s+(s-k)/2,Y+y*s+(s-k)/2,k,'#fff')}else piece(g,[[0,0]],X+x*s,Y+y*s,s,dim?fade(COL[v],.4):COL[v])}));
+    if(this.t&&!a){g.save();g.beginPath();g.rect(X,Y,W0*s,H0*s);g.clip();let gy=this.y;while(this.ok(this.x,gy+1))gy++;const c=TET[this.t];if(!dim&&gy>this.y)piece(g,this.cells,X+this.x*s,Y+gy*s,s,fade(c,.3));piece(g,this.cells,X+this.x*s,Y+this.y*s,s,dim?fade(c,.4):c);g.restore()}
+    if(dim){const cy=Y+H0*s*.45;rr(g,W/2-s*4.2,cy-s*1.9,s*8.4,s*3.8,s*.5);g.fillStyle='#20222e';g.fill();text(g,this.over?'Game over':this.fresh?'Ready?':'Paused',W/2,cy-s*.6,Math.min(28,s*.95),this.over?GOLD:INK,700);text(g,this.over?'Tap to play again':'Tap to play',W/2,cy+s*.65,Math.min(18,s*.6),DIM)}
+    return this.over?this.overAt<1:!this.paused}
+  down(x,y){if(this.over){if(this.overAt>.6)this.again=true;return}if(this.paused){this.pause(false);return}this.d={x,y,lx:x,ly:y,ox:this.x,axis:null,at:performance.now(),y0:y,dn:0,done:false,moved:false}}
+  move(x,y){const d=this.d;if(!d||!this.live){if(d){d.lx=x;d.ly=y}return}d.lx=x;d.ly=y;const dx=x-d.x,dy=y-d.y;if(!d.axis){if(Math.hypot(dx,dy)<9)return;d.axis=Math.abs(dx)>=Math.abs(dy)?'x':'y';d.moved=true}
+    if(d.axis==='x'){const to=d.ox+Math.round(dx/(this.s*.9));while(this.x<to&&this.shift(1));while(this.x>to&&this.shift(-1));
+      if(this.x!==to){d.ox=this.x;d.x=x} // against a wall: measure again from here, so reversing responds at once
+      if(dy>this.s*2.2&&Math.abs(dx)<dy){d.axis='y';d.y=y;d.dn=0}}
+    else if(!d.done){const n=Math.floor((y-d.y)/this.s);while(d.dn<n){d.dn++;this.down1()}}}
+  up(x,y){const d=this.d;this.d=null;if(!d||!this.live)return;const ms=performance.now()-d.at;if(!d.moved&&!d.axis&&!(d.done&&ms>250))this.turn();else if(d.axis==='y'&&!d.done&&y-d.y0>28&&ms<260)this.slam()}
+  cancel(){this.d=null}
+  static icon(g,s){const u=s/5.2,o=u*.1;piece(g,SPIN.T[0],o+u,o,u,TET.T);piece(g,[[0,0],[1,0],[0,1],[1,1]],o,o+u*3,u,TET.O);piece(g,[[0,0],[0,1],[1,1]],o+u*2,o+u*3,u,TET.J);piece(g,[[0,0],[1,0],[1,1]],o+u*3,o+u*3,u,TET.S)}
+}
+
+return{Stream}})();
+$mods.fill=(()=>{
+const{FILL,deal,fits,spots,stamp}=$mods.levels3;
+const{wide,tall}=$mods.levels2;
+const{rr,text,piece,fade,TET,PANEL,GOLD}=$mods.draw;
+const COL=[0,...Object.values(TET)],colorOf=i=>1+i%7;
+class Fill{
+  static endless=true;static foot=['Undo','New game'];
+  static title='Fill';static about='Endless, no clock. Fit shapes on the board, clear full rows and columns.';
+  constructor(run){this.b=Array(64).fill(0);this.t=deal(this.b);this.score=0;this.streak=0;this.hist=[];if(run)Object.assign(this,run)}
+  get run(){return{b:this.b,t:this.t,score:this.score,streak:this.streak}}
+  get fresh(){return!this.score}
+  get over(){return!this.t.some(i=>i!=null&&spots(this.b,FILL[i]).length)}
+  get message(){return this.over?`No room left. You scored ${this.score}`:this.streak>1?`${this.score} points, ${this.streak} clears in a row`:this.score?`${this.score} points`:'Drag a shape onto the board'}
+  get can(){return[this.hist.length>0,!this.fresh]}
+  act(i){if(i===0&&this.hist.length){Object.assign(this,this.hist.pop());this.an=null;this.dirty=true}}
+  place(k,x,y){const i=this.t[k],c=FILL[i];if(!fits(this.b,c,x,y))return false;this.hist.push(this.run);if(this.hist.length>50)this.hist.shift();const r=stamp(this.b,c,x,y,colorOf(i));
+    this.b=r.board;this.streak=r.lines?this.streak+1:0;this.score+=c.length+(r.lines?10*r.lines*(r.lines+1)/2*this.streak:0);if(r.lines)this.an={t:0,b:r.full,gone:r.gone};this.t=this.t.map((v,j)=>j===k?null:v);if(this.t.every(v=>v==null))this.t=deal(this.b);this.dirty=true;return true}
+  layout(W,H){const wd=W>H*1.05;if(wd){const slot=Math.min(170,(H-8)/3),s=Math.min((W-slot-60)/8,(H-12)/8,84),X=(W-8*s-slot-44)/2;return{s,X,Y:(H-8*s)/2,slot,at:i=>[X+8*s+44+slot/2,H/2+(i-1)*slot]}}
+    const slot=Math.min((W-8)/3,H*.24,150),s=Math.min((W-8)/8,(H-slot-32)/8),Y=(H-8*s-slot-24)/2;return{s,X:(W-8*s)/2,Y,slot,at:i=>[W/2+(i-1)*slot,Y+8*s+24+slot/2]}}
+  draw(g,W,H,dt){const o=this.o=this.layout(W,H),{s,X,Y,slot}=o,d=this.d,over=this.over;let b=this.b,k=0;const a=this.an;if(a){a.t+=dt/.3;if(a.t>=1)this.an=null;else{b=a.b;k=a.t}}
+    for(let i=0;i<64;i++){rr(g,X+(i%8)*s+1,Y+(i/8|0)*s+1,s-2,s-2,s*.12);g.fillStyle=PANEL;g.fill()}
+    b.forEach((v,i)=>{if(!v)return;const x=X+(i%8)*s,y=Y+(i/8|0)*s;if(k&&a.gone.has(i)){const q=s*(1-k);piece(g,[[0,0]],x+(s-q)/2,y+(s-q)/2,q,'#fff')}else piece(g,[[0,0]],x,y,s,over?fade(COL[v],.5):COL[v])});
+    this.t.forEach((i,j)=>{const[cx,cy]=o.at(j);rr(g,cx-slot/2+4,cy-slot/2+4,slot-8,slot-8,14);g.fillStyle=PANEL;g.fill();if(i==null||d&&d.k===j)return;const c=FILL[i],q=Math.min(slot/5.8,s*.8),can=spots(this.b,c).length;piece(g,c,cx-wide(c)*q/2,cy-tall(c)*q/2,q,can?COL[colorOf(i)]:fade(COL[colorOf(i)],.25,PANEL))});
+    if(d){const i=this.t[d.k],c=FILL[i],col=COL[colorOf(i)],p=this.snap();if(p){const r=stamp(this.b,c,...p,1);piece(g,c,X+p[0]*s,Y+p[1]*s,s,fade(col,.45));for(const q of r.gone){rr(g,X+(q%8)*s+2,Y+(q/8|0)*s+2,s-4,s-4,s*.12);g.lineWidth=2;g.strokeStyle=GOLD;g.stroke()}}piece(g,c,d.px,d.py,s,col)}
+    return!!this.an}
+  snap(){const d=this.d,{s,X,Y}=this.o,x=Math.round((d.px-X)/s),y=Math.round((d.py-Y)/s);return fits(this.b,FILL[this.t[d.k]],x,y)?[x,y]:null}
+  down(x,y,touch){const o=this.o,k=this.t.findIndex((v,j)=>v!=null&&Math.max(Math.abs(x-o.at(j)[0]),Math.abs(y-o.at(j)[1]))<o.slot/2);if(k<0)return;const c=FILL[this.t[k]];this.d={k,gx:wide(c)*o.s/2,gy:touch?tall(c)*o.s+o.s*.9:tall(c)*o.s/2};this.move(x,y)}
+  move(x,y){const d=this.d;if(d){d.px=x-d.gx;d.py=y-d.gy}}
+  up(){const p=this.d&&this.snap(),k=this.d?.k;this.d=null;if(p)this.place(k,...p)}
+  cancel(){this.d=null}
+  static icon(g,s){const u=s/4.2,o=u*.1;for(let i=0;i<16;i++){rr(g,o+(i%4)*u+1,o+(i/4|0)*u+1,u-2,u-2,u*.12);g.fillStyle='#14151d';g.fill()}piece(g,FILL[14],o,o,u,TET.J);piece(g,FILL[3],o,o+u*3,u,TET.O);piece(g,FILL[2],o+u*3,o+u*2,u,TET.S);piece(g,FILL[0],o+u*3,o,u,TET.Z)}
+}
+
+return{Fill}})();
+$mods.strike=(()=>{
+const{strikeLevel,strikeStep,lines}=$mods.levels3;
+const{rr,text,PAL,PANEL,INK,DIM,GOLD}=$mods.draw;
+class Strike{
+  static title='Strike';static about='Cross out numbers until every row and column adds up to its total.';
+  constructor(n){this.L=strikeLevel(n);this.reset()}
+  reset(){this.m=this.L.num.map(()=>0);this.hist=[]}
+  get message(){return this.hist.length<4?'Tap to cross out. Tap again to mark as a keeper':'What is left must add up to the totals'}
+  get canUndo(){return this.hist.length>0}
+  sums(){return lines(this.L.w,this.L.h).map(l=>l.reduce((s,c)=>s+(this.m[c]===1?0:this.L.num[c]),0))}
+  get solved(){return this.sums().every((s,i)=>s===this.L.goal[i])}
+  undo(){this.m=this.hist.pop()}
+  set(i,v){this.hist.push(this.m);this.m=this.m.map((o,j)=>j===i?v:o)}
+  hint(){const S=this.L.sol,w=this.m.findIndex((v,i)=>v&&v!==S[i]);if(w>=0)return this.set(w,S[w]);const s=strikeStep(this.L,this.m);if(s){const q=s.find(c=>c[1]===1)||s[0];this.set(...q)}}
+  draw(g,W,H,dt,dpr,won){const{w,h,num,goal}=this.L,s=this.s=Math.min((W-8)/(w+1),(H-12)/(h+1),92),X=this.X=(W-(w+1)*s)/2,Y=this.Y=(H-(h+1)*s)/2,S=this.sums();
+    num.forEach((n,i)=>{const x=X+(i%w)*s,y=Y+(i/w|0)*s,m=this.m[i];rr(g,x+2,y+2,s-4,s-4,s*.14);g.fillStyle=m===2?PAL[2]:m===1?'#181a23':PANEL;g.fill();text(g,n,x+s/2,y+s/2,s*.42,m===2?'#10251a':m===1?'#6b6e80':INK,700);
+      if(m===1){g.strokeStyle=PAL[0];g.lineWidth=Math.max(2.5,s*.05);g.lineCap='round';g.beginPath();g.moveTo(x+s*.26,y+s*.74);g.lineTo(x+s*.74,y+s*.26);g.stroke()}});
+    goal.forEach((t,k)=>{const x=k<h?X+(w+.5)*s:X+(k-h+.5)*s,y=k<h?Y+(k+.5)*s:Y+(h+.5)*s,d=S[k]-t;text(g,t,x,y-(d?s*.1:0),s*.36,d?INK:GOLD,700);if(d)text(g,d>0?`${d} over`:`${-d} short`,x,y+s*.24,Math.max(11,s*.19),d<0?PAL[0]:DIM)});
+    if(won){rr(g,X-2,Y-2,w*s+4,h*s+4,s*.18);g.lineWidth=3;g.strokeStyle=GOLD;g.stroke()}return false}
+  cell(x,y){const{w,h}=this.L,a=Math.floor((x-this.X)/this.s),b=Math.floor((y-this.Y)/this.s);return a>=0&&b>=0&&a<w&&b<h?b*w+a:-1}
+  down(x,y){this.d=this.cell(x,y)}move(){}
+  up(x,y){const i=this.d;this.d=-1;if(i>=0&&this.cell(x,y)===i)this.set(i,(this.m[i]+1)%3)}
+  cancel(){this.d=-1}
+  static icon(g,s){const k=s/3.1,o=k*.05;[4,7,2,9,3,5,1,8,6].forEach((n,i)=>{const x=o+(i%3)*k,y=o+(i/3|0)*k,m=[1,5,6].includes(i);rr(g,x+2,y+2,k-4,k-4,k*.16);g.fillStyle=m?'#181a23':PAL[2];g.fill();text(g,n,x+k/2,y+k/2,k*.48,m?'#6b6e80':'#10251a',700);if(m){g.strokeStyle=PAL[0];g.lineWidth=2.5;g.lineCap='round';g.beginPath();g.moveTo(x+k*.25,y+k*.75);g.lineTo(x+k*.75,y+k*.25);g.stroke()}})}
+}
+
+return{Strike}})();
+$mods.worth=(()=>{
+const{worthLevel,worthLines,worthStep,worthOk}=$mods.levels3;
+const{rr,text,token,desk,keys,drawKeys,hitKey,PAL,PANEL,INK,DIM,GOLD}=$mods.draw;
+const NAMES=[1,2,3,4,5,6,7,8,9,'Clear'];
+class Worth{
+  static title='Worth';static about='Every shape hides a number. Use the totals to work out what each is worth.';
+  constructor(n){this.L=worthLevel(n);this.sel=0;this.reset()}
+  reset(){this.v=Array(this.L.k).fill(0);this.hist=[]}
+  get message(){return this.v.every(Boolean)&&!this.solved?'Some totals are off. Red ones do not add up':'Pick a shape, then its number. No two are the same'}
+  get canUndo(){return this.hist.length>0}
+  get solved(){return worthOk(this.L,this.v)}
+  undo(){this.v=this.hist.pop()}
+  set(t,n){if(this.v[t]===n)n=0;if(this.v[t]===n)return;this.hist.push(this.v);this.v=this.v.map((o,i)=>i===t?n:o)}
+  hint(){const S=this.L.sol,w=this.v.findIndex((v,i)=>v&&v!==S[i]);if(w>=0){this.sel=w;return this.set(w,S[w])}const s=worthStep(this.L,this.v);if(s){this.sel=s.t;this.set(s.t,s.v)}}
+  draw(g,W,H,dt,dpr,won){const{w,h,k,cell}=this.L,o=this.o=desk(W,H,w+1,h+1,190),{s,X,Y,pad}=o,L=worthLines(this.L);
+    for(let i=0;i<w*h;i++){const x=X+(i%w)*s,y=Y+(i/w|0)*s,t=cell[i];if(t<0)continue;rr(g,x+2,y+2,s-4,s-4,s*.14);g.fillStyle=t===this.sel&&!won?'#34384c':PANEL;g.fill();this.shape(g,t,x+s/2,y+s/2,s*.33)}
+    L.forEach((l,j)=>{const x=j<h?X+(w+.5)*s:X+(j-h+.5)*s,y=j<h?Y+(j+.5)*s:Y+(h+.5)*s,u=l.cells.filter(c=>cell[c]>=0).map(c=>this.v[cell[c]]),full=u.every(Boolean),ok=full&&u.reduce((a,b)=>a+b,0)===l.sum;text(g,l.sum,x,y,s*.36,ok?GOLD:full?PAL[0]:INK,700)});
+    const tw=Math.min(pad.w/k,76);this.tray=Array.from({length:k},(_,t)=>({k:t,x:pad.x+pad.w/2+(t-k/2)*tw+3,y:pad.y,w:tw-6,h:68}));
+    for(const q of this.tray){rr(g,q.x,q.y,q.w,q.h,12);g.fillStyle=PANEL;g.fill();if(q.k===this.sel){g.lineWidth=2.5;g.strokeStyle='#fff';g.stroke()}this.shape(g,q.k,q.x+q.w/2,q.y+q.h/2,Math.min(q.w*.36,25))}
+    this.keys=keys(NAMES,{x:pad.x,y:pad.y+80,w:pad.w,h:110},5);drawKeys(g,this.keys,n=>n===this.v[this.sel],n=>n==='Clear'?!this.v[this.sel]:this.v.some((v,i)=>v===n&&i!==this.sel));
+    if(won){rr(g,X-2,Y-2,w*s+4,h*s+4,s*.18);g.lineWidth=3;g.strokeStyle=GOLD;g.stroke()}return false}
+  shape(g,t,x,y,r){g.fillStyle=PAL[t];token(g,t,x,y,r);const v=this.v[t];if(v)text(g,v,x,y+(t===2?r*.28:0),r*(t===3||t===4?.86:1),'#14151d',800)}
+  down(x,y){const t=hitKey(this.tray,x,y),n=hitKey(this.keys,x,y),{X,Y,s}=this.o,{w,h,cell}=this.L,a=Math.floor((x-X)/s),b=Math.floor((y-Y)/s);
+    if(t!=null)this.sel=t;else if(n==='Clear')this.v[this.sel]&&this.set(this.sel,0);else if(n)this.put(n);else if(a>=0&&b>=0&&a<w&&b<h&&cell[b*w+a]>=0)this.sel=cell[b*w+a]}
+  put(n){if(!this.v.some((v,i)=>v===n&&i!==this.sel))this.set(this.sel,n)}
+  key(k){if(/^[1-9]$/.test(k))this.put(+k);else if(k==='ArrowRight'||k==='ArrowLeft')this.sel=(this.sel+(k==='ArrowRight'?1:this.L.k-1))%this.L.k;else if(k==='Backspace')this.v[this.sel]&&this.set(this.sel,0);else return false;return true}
+  move(){}up(){}cancel(){}
+  static icon(g,s){const r=s*.15;[[0,0],[0,1],[1,2]].forEach((row,j)=>{const y=s*(.2+j*.3);row.forEach((t,i)=>{g.fillStyle=PAL[t];token(g,t,s*(.19+i*.32),y,r)});text(g,[6,8,14][j],s*.84,y,s*.19,INK,700)})}
+}
+
+return{Worth}})();
+$mods.quilt=(()=>{
+const{quiltLevel,quiltStep,quiltBad,quiltOk}=$mods.levels3;
+const{rr,text,piece,fade,desk,keys,drawKeys,hitKey,PAL,PANEL,INK,GOLD}=$mods.draw;
+class Quilt{
+  static title='Quilt';static about='Each number once per row and column, and every colored patch adds up.';
+  constructor(n){this.L=quiltLevel(n);this.sel=0;this.reset()}
+  reset(){this.v=this.L.sol.map((s,i)=>this.fixed(i)?s:0);this.p=this.L.sol.map(()=>0);this.hist=[];this.notes=false;if(this.fixed(this.sel))this.sel=this.v.indexOf(0)}
+  fixed(i){return this.L.patch[this.L.of[i]].length===1}
+  get message(){const n=this.L.n;return this.notes?'Notes on: jot down what could go here':`Use 1 to ${n} once in every row and column`}
+  get canUndo(){return this.hist.length>0}
+  get solved(){return quiltOk(this.L,this.v)}
+  save(){this.hist.push([this.v,this.p]);this.v=[...this.v];this.p=[...this.p]}
+  undo(){[this.v,this.p]=this.hist.pop()}
+  set(i,n){this.save();this.v[i]=n;this.p[i]=0;const N=this.L.n;if(n)this.p.forEach((_,j)=>{if(j%N===i%N||(j/N|0)===(i/N|0))this.p[j]&=~(1<<n)})}
+  put(n){const i=this.sel;if(this.fixed(i)||n>this.L.n)return;if(this.notes){if(this.v[i])return;this.save();this.p[i]^=1<<n}else this.set(i,this.v[i]===n?0:n)}
+  clear(){const i=this.sel;if(!this.fixed(i)&&(this.v[i]||this.p[i]))this.set(i,0)}
+  hint(){const S=this.L.sol,w=this.v.findIndex((v,i)=>v&&v!==S[i]),s=w>=0?[w,S[w]]:quiltStep(this.L,this.v);if(s){this.sel=s[0];this.set(...s)}}
+  draw(g,W,H,dt,dpr,won){const{n,patch,of,sum,col,sol}=this.L,names=[...sol.keys()].slice(0,n).map(i=>i+1).concat('Notes','Clear'),o=this.o=desk(W,H,n,n,122),{s,X,Y}=o,bad=quiltBad(this.L,this.v);
+    patch.forEach((p,k)=>{piece(g,p.map(i=>[i%n,i/n|0]),X,Y,s,fade(PAL[col[k]],.5));const c=p[0];text(g,sum[k],X+(c%n)*s+s*.1,Y+(c/n|0)*s+s*.19,Math.max(12,s*.23),bad.sums[k]?'#ffb3a8':'#fff',700,'left')});
+    this.v.forEach((v,i)=>{const x=X+(i%n+.5)*s,y=Y+((i/n|0)+.56)*s;
+      if(i===this.sel&&!won){rr(g,x-s/2+3,Y+(i/n|0)*s+3,s-6,s-6,s*.14);g.lineWidth=3;g.strokeStyle='#fff';g.stroke()}
+      if(v){const b=bad.cells.has(i);if(b){g.beginPath();g.arc(x,y,s*.27,0,7);g.fillStyle='#14151d';g.fill()}text(g,v,x,y,s*.42,b?'#ff8a78':this.fixed(i)?'#ffe9b8':'#fff',700)}
+      else for(let k=1;k<=n;k++)if(this.p[i]>>k&1)text(g,k,x+((k-1)%3-1)*s*.24,y+(((k-1)/3|0)-.35)*s*.25,Math.max(10,s*.2),'#fff',600)});
+    this.keys=keys(names,o.pad,n===4?3:4);drawKeys(g,this.keys,k=>k==='Notes'?this.notes:k===this.v[this.sel],k=>k!=='Notes'&&this.fixed(this.sel));
+    if(won){rr(g,X-4,Y-4,n*s+8,n*s+8,s*.18);g.lineWidth=3;g.strokeStyle=GOLD;g.stroke()}return false}
+  down(x,y){const k=hitKey(this.keys,x,y),{X,Y,s}=this.o,n=this.L.n,a=Math.floor((x-X)/s),b=Math.floor((y-Y)/s);if(k==='Notes')this.notes=!this.notes;else if(k==='Clear')this.clear();else if(k)this.put(k);else if(a>=0&&b>=0&&a<n&&b<n)this.sel=b*n+a}
+  key(k){const n=this.L.n,i=this.sel,x=i%n,y=i/n|0;if(/^[1-9]$/.test(k))this.put(+k);else if(k==='Backspace')this.clear();else if(k==='n')this.notes=!this.notes;else if(k==='ArrowLeft'){if(x)this.sel--}else if(k==='ArrowRight'){if(x<n-1)this.sel++}else if(k==='ArrowUp'){if(y)this.sel-=n}else if(k==='ArrowDown'){if(y<n-1)this.sel+=n}else return false;return true}
+  move(){}up(){}cancel(){}
+  static icon(g,s){const u=s/3.1,o=u*.05;for(const[c,k]of[[[[0,0],[1,0]],3],[[[2,0],[2,1]],1],[[[0,1],[0,2]],4],[[[1,1],[1,2],[2,2]],2]])piece(g,c,o,o,u,fade(PAL[k],.6));[1,2,3,2,3,1,3,1,2].forEach((n,i)=>text(g,n,o+(i%3+.5)*u,o+((i/3|0)+.5)*u,u*.5,'#fff',700))}
+}
+
+return{Quilt}})();
 $mods.main=(()=>{
-const{Gobo}=$mods.gobo;const{Fold}=$mods.fold;const{Thread}=$mods.thread;const{Carve}=$mods.carve;
+const{Gobo}=$mods.gobo;const{Thread}=$mods.thread;const{Carve}=$mods.carve;
 const{Drop}=$mods.drop;const{Pack}=$mods.pack;const{Dials}=$mods.dials;const{Overprint}=$mods.overprint;
-const $=id=>document.getElementById(id),GAMES={drop:Drop,pack:Pack,gobo:Gobo,overprint:Overprint,dials:Dials,thread:Thread,fold:Fold,carve:Carve},c=$('c'),g=c.getContext('2d');
+const{Stream}=$mods.stream;const{Fill}=$mods.fill;const{Strike}=$mods.strike;const{Worth}=$mods.worth;const{Quilt}=$mods.quilt;
+const SETS={'Endless':{stream:Stream,fill:Fill},'Shapes and colors':{drop:Drop,pack:Pack,gobo:Gobo,overprint:Overprint,dials:Dials,thread:Thread},'Numbers':{worth:Worth,strike:Strike,quilt:Quilt,carve:Carve}};
+const $=id=>document.getElementById(id),GAMES=Object.assign({},...Object.values(SETS)),c=$('c'),g=c.getContext('2d'),FOOT=['undo','reset','hint','go'];
 let save={};try{save=JSON.parse(localStorage.puzzlebox)||{}}catch{}
 const rec=k=>save[k]??={level:1,done:[]},store=()=>{try{localStorage.puzzlebox=JSON.stringify(save)}catch{}};
-let key,game,won=false,frame=0,last=0;
-function home(){key=game=null;$('play').hidden=true;$('home').hidden=false;$('cards').replaceChildren(...Object.entries(GAMES).map(([k,G])=>{
-  const b=document.createElement('button'),v=document.createElement('canvas'),d=document.createElement('div'),n=rec(k).done.length;b.className='card';v.width=v.height=208;const x=v.getContext('2d');x.scale(2,2);G.icon(x,104);
-  d.innerHTML=`<b>${G.title}</b><span>${G.about}</span><i>${n?`${n} solved, on level ${rec(k).level}`:'New'}</i>`;b.append(v,d);b.onclick=()=>open(k);return b}))}
-function open(k){key=k;$('home').hidden=true;$('play').hidden=false;$('name').textContent=GAMES[k].title;load(rec(k).level)}
+let key,game,won=false,frame=0,last=0,sure=0;
+const endless=()=>game&&game.constructor.endless;
+function keep(){if(!endless())return;const r=rec(key);r.best=Math.max(r.best||0,game.score);r.run=game.over||game.fresh?null:game.run;store()}
+function card(k,G){const b=document.createElement('button'),v=document.createElement('canvas'),d=document.createElement('div'),r=rec(k),n=r.done.length;b.className='card';v.width=v.height=208;const x=v.getContext('2d');x.scale(2,2);G.icon(x,104);
+  d.innerHTML=`<b>${G.title}</b><span>${G.about}</span><i>${G.endless?r.best?`Best ${r.best}${r.run?', game waiting':''}`:'New':n?`${n} solved, on level ${r.level}`:'New'}</i>`;b.append(v,d);b.onclick=()=>open(k);return b}
+function home(){if(endless())keep();key=game=null;$('play').hidden=true;$('home').hidden=false;$('sets').replaceChildren(...Object.entries(SETS).map(([name,set])=>{const s=document.createElement('section'),h=document.createElement('h2'),q=document.createElement('div');h.textContent=name;q.className='cards';q.append(...Object.entries(set).map(e=>card(...e)));s.append(h,q);return s}))}
+function open(k){key=k;const G=GAMES[k];$('home').hidden=true;$('play').hidden=false;$('name').textContent=G.title;$('lv').classList.toggle('bare',!!G.endless&&!G.speeds);$('foot').classList.toggle('two',!!G.endless&&G.foot.length===2);
+  $('prev').ariaLabel=G.speeds?'Slower':'Previous level';$('next').ariaLabel=G.speeds?'Faster':'Next level';
+  FOOT.forEach((id,i)=>{$(id).hidden=!!G.endless&&!G.foot[i];$(id).textContent=(G.endless?G.foot:['Undo','Start over','Hint','Next level'])[i]||''});
+  if(G.endless)start(rec(k).run);else load(rec(k).level)}
+function start(run){const speed=!run&&game?.constructor===GAMES[key]?rec(key).start:0;game=new GAMES[key](run);if(speed&&game.setSpeed)game.setSpeed(speed);won=false;sure=0;keep();refresh()}
+function again(){start(null);if(game.pause)game.pause(false);refresh()}
 function load(n){rec(key).level=n;store();game=new GAMES[key](n);won=false;refresh()}
-function refresh(){if(!won&&game.solved){won=true;const r=rec(key);if(!r.done.includes(r.level))r.done.push(r.level);store()}
-  const r=rec(key);$('num').textContent=`Level ${r.level}`;$('prev').disabled=r.level<2;$('go').disabled=!won;$('undo').disabled=won||!game.canUndo;$('hint').disabled=won;
+function refresh(){if(!game)return;if(endless())return bar();if(!won&&game.solved){won=true;const r=rec(key);if(!r.done.includes(r.level))r.done.push(r.level);store()}
+  const r=rec(key);$('num').textContent=`Level ${r.level}`;$('prev').disabled=r.level<2;$('next').disabled=false;$('go').disabled=!won;$('undo').disabled=won||!game.canUndo;$('hint').disabled=won;$('reset').disabled=false;
   $('msg').textContent=won?'Solved!':game.message;$('msg').className=won?'won':'';paint()}
+function bar(){if(game.again){game.again=false;return again()}if(game.dirty){game.dirty=false;keep()}const can=game.can,f=game.foot||game.constructor.foot,best=rec(key).best||0;f.forEach((t,i)=>{$(FOOT[i]).textContent=t;$(FOOT[i]).disabled=!can[i]});
+  if(game.speed){$('num').textContent=`Speed ${game.speed}`;$('prev').disabled=game.speed<2;$('next').disabled=game.speed>=game.constructor.speeds}else $('num').textContent=`Best ${best}`;
+  $('msg').textContent=sure>Date.now()?'Tap New game again to start over':game.message;$('msg').className=game.over||sure>Date.now()?'won':'';paint()}
 function paint(){if(!frame)frame=requestAnimationFrame(tick)}
 function tick(t){frame=0;if(!game)return;const dpr=Math.min(3,devicePixelRatio||1),W=c.clientWidth,H=c.clientHeight;if(!W||!H)return;
   const w=Math.round(W*dpr),h=Math.round(H*dpr);if(c.width!==w||c.height!==h){c.width=w;c.height=h}
-  g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);const busy=game.draw(g,W,H,last?Math.min(.05,(t-last)/1000):.016,dpr,won);
+  g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);const busy=game.draw(g,W,H,last?Math.min(.05,(t-last)/1000):.016,dpr,won);if(game.dirty)refresh();
   if(busy){last=t;paint()}else{last=0;if(!won&&game.solved)refresh()}}
-const at=(f,e)=>{const b=c.getBoundingClientRect();game[f](e.clientX-b.left,e.clientY-b.top,e.pointerType==='touch');refresh()};let finger=null;
+const at=(f,e)=>{if(!game)return;const b=c.getBoundingClientRect();game[f](e.clientX-b.left,e.clientY-b.top,e.pointerType==='touch');refresh()};let finger=null;
 c.onpointerdown=e=>{if(won||finger!==null||e.button)return;finger=e.pointerId;try{c.setPointerCapture(finger)}catch{}at('down',e)};
 c.onpointermove=e=>{if(e.pointerId===finger)at('move',e)};
 c.onpointerup=e=>{if(e.pointerId===finger){finger=null;at('up',e)}};
-c.onpointercancel=e=>{if(e.pointerId===finger){finger=null;game.cancel();refresh()}};
+c.onpointercancel=e=>{if(e.pointerId===finger){finger=null;game?.cancel();refresh()}};
 onkeydown=e=>{if(!game||won||!game.key||e.metaKey||e.ctrlKey||e.altKey)return;if(game.key(e.key)){e.preventDefault();document.activeElement?.blur();refresh()}};
-$('back').onclick=home;$('prev').onclick=()=>load(rec(key).level-1);$('next').onclick=$('go').onclick=()=>load(rec(key).level+1);
-$('undo').onclick=()=>{game.undo();refresh()};$('reset').onclick=()=>{game.reset();won=false;refresh()};$('hint').onclick=()=>{game.hint();refresh()};
+const speed=d=>{game.setSpeed(game.speed+d);rec(key).start=game.speed;refresh()};
+// a tap on New game mid-run asks for a second tap, so a stray thumb can't wipe out a good run
+function fresh(){if(!game.over&&sure<Date.now()){sure=Date.now()+3000;setTimeout(()=>{if(endless())refresh()},3050);refresh()}else again()}
+$('back').onclick=home;$('prev').onclick=()=>endless()?speed(-1):load(rec(key).level-1);$('next').onclick=()=>endless()?speed(1):load(rec(key).level+1);
+$('go').onclick=()=>{if(endless()){game.act(3);refresh()}else load(rec(key).level+1)};
+$('undo').onclick=()=>{endless()?game.act(0):game.undo();refresh()};$('reset').onclick=()=>{if(endless())return fresh();game.reset();won=false;refresh()};$('hint').onclick=()=>{endless()?game.act(2):game.hint();refresh()};
+const away=()=>{if(endless()){if(game.pause&&!game.paused)game.pause();keep();refresh()}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)away()});addEventListener('pagehide',away);
 new ResizeObserver(paint).observe(c);home();
 window.box={get game(){return game},open,load};
 

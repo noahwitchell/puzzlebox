@@ -45,26 +45,6 @@ export function goboLevel(n){const r=rng('gobo'+n),t=tier(n,3,7,13,21),count=2+t
     if(goboSolved(start,target))continue;
     return{sol,start,target}}}
 
-/* ---------- FOLD: fold a numbered sheet, stacked numbers add ---------- */
-// axis 'v' = vertical crease, 'h' = horizontal. dir +1 folds the left/top flap over, -1 folds the right/bottom flap over.
-const flip=m=>m[0].map((_,c)=>m.map(r=>r[c]));
-export function fold(m,{axis,at,dir}){if(axis==='h')return flip(fold(flip(m),{axis:'v',at,dir}));
-  const w=m[0].length,n=Math.max(at,w-at);
-  return m.map(row=>{const o=[];for(let d=0;d<n;d++)o.push((row[at-1-d]??0)+(row[at+d]??0));return dir>0?o:o.reverse()})}
-export function folds(m){const o=[];for(const dir of[1,-1]){for(let a=1;a<m[0].length;a++)o.push({axis:'v',at:a,dir});for(let a=1;a<m.length;a++)o.push({axis:'h',at:a,dir})}return o}
-export const same=(a,b)=>a.length===b.length&&a[0].length===b[0].length&&a.every((r,i)=>r.every((v,j)=>v===b[i][j]));
-export function solveFold(m,target,max){let layer=[[m,[]]];const seen=new Set([JSON.stringify(m)]);if(same(m,target))return[];
-  for(let d=0;d<max;d++){const next=[];for(const[s,p]of layer)for(const f of folds(s)){const q=fold(s,f);
-      if(same(q,target))return[...p,f];if(q.length<target.length||q[0].length<target[0].length)continue;
-      const k=JSON.stringify(q);if(!seen.has(k)){seen.add(k);next.push([q,[...p,f]])}}layer=next}
-  return null}
-export function foldLevel(n){const r=rng('fold'+n),t=tier(n,3,7,13,21),[w,h,k]=[[3,3,2],[4,3,2],[4,4,3],[5,4,3],[5,5,4]][t];
-  for(;;){const sheet=Array.from({length:h},()=>Array.from({length:w},()=>1+r.i(n<7?4:6)));let m=sheet;const sol=[];
-    for(let i=0;i<k&&folds(m).length;i++){const f=r.pick(folds(m));sol.push(f);m=fold(m,f)}
-    if(sol.length<k||m.length*m[0].length<3)continue;
-    if(solveFold(sheet,m,k-1))continue;
-    return{sheet,target:m,k}}}
-
 /* ---------- THREAD: one line through every tile, each step shares shape or colour ---------- */
 export const linked=(a,b)=>a.s===b.s||a.c===b.c;
 export function threadLevel(n){const r=rng('thread'+n),t=tier(n,3,8,14,22),[w,h,k]=[[3,3,3],[4,4,3],[5,5,4],[5,6,4],[6,6,5]][t];

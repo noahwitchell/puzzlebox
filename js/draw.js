@@ -25,3 +25,9 @@ export function piece(g,cells,x,y,s,col){g.fillStyle=col;const has=(a,b)=>cells.
     if(has(a+1,b)&&has(a,b+1)&&has(a+1,b+1))g.fillRect(x+a*s+s/2,y+b*s+s/2,s,s)}}
 // solid color partway to the dark background: no seams where shapes overlap, unlike transparency
 export const fade=(col,k,bg='#1a1c26')=>'#'+[1,3,5].map(i=>Math.round(parseInt(bg.slice(i,i+2),16)*(1-k)+parseInt(col.slice(i,i+2),16)*k).toString(16).padStart(2,'0')).join('');
+// Board plus a number pad: stacked when tall, side by side when wide.
+export function desk(W,H,w,h,ph){if(W>H*1.05){const pw=Math.min(290,W*.32),s=Math.min((W-pw-56)/w,(H-16)/h,92),X=(W-w*s-pw-44)/2;return{s,X,Y:(H-h*s)/2,pad:{x:X+w*s+44,y:(H-ph)/2,w:pw,h:ph}}}
+  const s=Math.min((W-12)/w,(H-ph-32)/h,92),Y=(H-h*s-ph-24)/2,pw=Math.min(W-8,420);return{s,X:(W-w*s)/2,Y,pad:{x:(W-pw)/2,y:Y+h*s+24,w:pw,h:ph}}}
+export function keys(names,b,cols){const rows=Math.ceil(names.length/cols),w=b.w/cols,h=b.h/rows;return names.map((k,i)=>({k,x:b.x+(i%cols)*w+3,y:b.y+(i/cols|0)*h+3,w:w-6,h:h-6}))}
+export function drawKeys(g,ks,on,off){for(const q of ks){rr(g,q.x,q.y,q.w,q.h,11);g.fillStyle=on(q.k)?GOLD:PANEL;g.fill();g.globalAlpha=off&&off(q.k)?.3:1;text(g,q.k,q.x+q.w/2,q.y+q.h/2,String(q.k).length>1?15:21,on(q.k)?'#221a05':INK,600);g.globalAlpha=1}}
+export const hitKey=(ks,x,y)=>ks?.find(q=>x>=q.x-3&&x<q.x+q.w+3&&y>=q.y-3&&y<q.y+q.h+3)?.k;
